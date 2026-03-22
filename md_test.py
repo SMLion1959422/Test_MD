@@ -1,3 +1,4 @@
+#Thx Suman and Xinmao!
 import numpy as np
 import math
 import os
@@ -12,7 +13,7 @@ Dimensions = 3
 Length_of_box = 15.0         # in Angstrom
 dt = 0.0001
 mass = [1.0, 2.0, 3.0]       # array with each being a different atom in amu
-Boundary_Conditions = 1      # 0 = periodic, 1 = reflecting
+Boundary_Conditions = 0      # 0 = periodic, 1 = reflecting
 Charges = [0.41, -0.82, 0.0] # array with each being a different atom's charges
 Temp = 300                   # in Kelvin
 gamma = 1.0                  # Langevin friction
@@ -47,7 +48,7 @@ L = np.zeros(Dimensions) + Length_of_box
 
 
 #____________________________________________________________________________________
-# make output folder
+# make output folder(I used GPT here for the output stuff)
 
 def setup_output_dir(base_dir, mode="folders"):
     os.makedirs(base_dir, exist_ok=True)
@@ -117,7 +118,7 @@ charge_array = np.array([Charges[type_atom[j]] for j in range(number_of_atoms)],
 
 #____________________________________________________________________________________
 # initial positions
-# IMPORTANT: dont place bonded atoms randomly all over the box or forces blow up instantly
+# After testing I found out the atoms being placed randomly in the box is a terrible idea because they could have huge forces that break the simulation(happens a lot).
 
 r = np.zeros((number_of_atoms, Dimensions))
 
@@ -135,18 +136,17 @@ for i in range(number_of_atoms // 3):
     r[3 * i + 2] = center + np.array([ dx, dy, 0.0])
 
 
-# small random starting velocities
+# Scaled down the starting velocities 
 v = 0.01 * (np.random.rand(number_of_atoms, Dimensions) - 0.5)
 
 
 #____________________________________________________________________________________
-# boundary conditions
-
+# MY GOAT PBC(credits from Suman)
 def pbc(r):
     # wrap atoms back into box
     return np.mod(r, L)
 
-
+#Used GPT for reflect
 def reflectBC(r, v):
     newr = 1.0 * r
     newv = 1.0 * v
@@ -179,10 +179,7 @@ def lj_potential_scalar(rij, epsij, sigij):
     potential = 4.0 * epsij * (term12 - term6)
     return potential
 
-
-#____________________________________________________________________________________
-# LJ forces
-
+#LJ forces
 def lj_forces(r):
     F = np.zeros((number_of_atoms, Dimensions), dtype=float)
 
@@ -219,7 +216,6 @@ def lj_forces(r):
     return F
 
 
-#____________________________________________________________________________________
 # bond length potential
 
 def bond_potential(r, bnd):
@@ -245,7 +241,7 @@ def bond_potential(r, bnd):
     return bond_potentials
 
 
-# gradient of bond length potential
+# forces for bond length potential
 def dBEpot(r, bnd):
     bond_forces = np.zeros((number_of_atoms, Dimensions), dtype=float)
 
@@ -272,8 +268,7 @@ def dBEpot(r, bnd):
     return bond_forces
 
 
-#____________________________________________________________________________________
-# gradient of bond angle potential
+#forces for bond angle potential
 
 def dBA(r, ang):
     angle_forces = np.zeros((number_of_atoms, Dimensions), dtype=float)
@@ -326,8 +321,7 @@ def dBA(r, ang):
     return angle_forces
 
 
-#____________________________________________________________________________________
-# Coulomb forces
+#The Coulomb forces
 
 def coul_forces(r, chrgs):
     F = np.zeros((number_of_atoms, Dimensions), dtype=float)
@@ -357,8 +351,7 @@ def coul_forces(r, chrgs):
     return F
 
 
-#____________________________________________________________________________________
-# total deterministic force
+#All the forces
 
 def total_force(r):
     F = np.zeros((number_of_atoms, Dimensions), dtype=float)
@@ -372,18 +365,13 @@ def total_force(r):
     return F
 
 
-#____________________________________________________________________________________
-# temperature
-
 def calculate_temperature(v):
     KE = 0.5 * np.sum(mass_array[:, None] * v * v)
     Temp_now = (2.0 * KE) / (3.0 * number_of_atoms * Boltzmann_Constant)
     return Temp_now
 
 
-#____________________________________________________________________________________
-# Langevin thermostat step
-# this replaces that bad rescaleT hack
+#Langevin thermostat step
 
 def langevin_step(r, v, dt, gamma, target_temp):
     F_curr = total_force(r)
@@ -421,8 +409,7 @@ def langevin_step(r, v, dt, gamma, target_temp):
     return r_new, v_new
 
 
-#____________________________________________________________________________________
-# dump to file
+# dump to file(chatgpt helped with this too, thanks!)
 
 def dump(r, t):
     fname = os.path.join(outdir, "t" + str(t) + ".dump")
@@ -449,8 +436,6 @@ def dump(r, t):
             )
 
 
-#____________________________________________________________________________________
-# main loop
 
 for i in range(STEPS):
     r, v = langevin_step(r, v, dt, gamma, Temp)
